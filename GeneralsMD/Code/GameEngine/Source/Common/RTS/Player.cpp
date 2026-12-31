@@ -300,6 +300,12 @@ Player::Player( Int playerIndex )
 {
 	m_isPreorder = FALSE;
 	m_isPlayerDead = FALSE;
+	m_DEMO_ignorePrereqs = FALSE;
+	m_DEMO_freeBuild = FALSE;
+	m_DEMO_instantBuild = FALSE;
+	m_GX_unlimitedPower = FALSE;
+	m_GX_godMode = FALSE;
+	m_GX_noCooldown = FALSE;
 
 	m_playerIndex = playerIndex;
 
@@ -359,6 +365,12 @@ void Player::init(const PlayerTemplate* pt)
 
 	m_isPreorder = FALSE;
 	m_isPlayerDead = FALSE;
+	m_DEMO_ignorePrereqs = FALSE;
+	m_DEMO_freeBuild = FALSE;
+	m_DEMO_instantBuild = FALSE;
+	m_GX_unlimitedPower = FALSE;
+	m_GX_godMode = FALSE;
+	m_GX_noCooldown = FALSE;
 
 	m_radarCount = 0;
 	m_disableProofRadarCount = 0;
@@ -406,12 +418,13 @@ void Player::init(const PlayerTemplate* pt)
 
 	m_unitsShouldHunt = FALSE;
 
-#if defined(RTS_DEBUG)
+	// GeneralsX @feature trainer Initialize single-player trainer flags.
 	m_DEMO_ignorePrereqs = FALSE;
 	m_DEMO_freeBuild = FALSE;
-#endif
-
 	m_DEMO_instantBuild = FALSE;
+	m_GX_unlimitedPower = FALSE;
+	m_GX_godMode = FALSE;
+	m_GX_noCooldown = FALSE;
 
 	if (pt)
 	{
@@ -2986,10 +2999,8 @@ Bool Player::canBuild(const ThingTemplate *tmplate) const
 				prereqsOK = false;
 		}
 
-#if defined(RTS_DEBUG)
 		if (ignoresPrereqs())
 			prereqsOK = true;
-#endif
 
 		if (!prereqsOK)
 			return false;
@@ -3006,6 +3017,10 @@ Bool Player::canBuild(const ThingTemplate *tmplate) const
 //=================================================================================================
 Bool Player::canAffordBuild( const ThingTemplate *whatToBuild ) const
 {
+	// GeneralsX @feature trainer Free Build allows building regardless of cash balance.
+	if (buildsForFree())
+		return true;
+
 	// make sure we have enough money to build this
 	const Money *money = getMoney();
 	if( whatToBuild->calcCostToBuild( this ) <= money->countMoney() )
@@ -3309,6 +3324,20 @@ static void doPowerDisable( Object *obj, void *userData )
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
+// GeneralsX @feature trainer Unlimited Power toggle notifies brownout state immediately.
+void Player::toggleUnlimitedPower()
+{
+	enableUnlimitedPower(!m_GX_unlimitedPower);
+}
+
+void Player::enableUnlimitedPower( Bool enable )
+{
+	if (m_GX_unlimitedPower == enable)
+		return;
+	m_GX_unlimitedPower = enable;
+	onPowerBrownOutChange(!m_energy.hasSufficientPower());
+}
+
 void Player::onPowerBrownOutChange( Bool brownOut )
 {
 	// Everything that changes due to Player's power supply goes in here.

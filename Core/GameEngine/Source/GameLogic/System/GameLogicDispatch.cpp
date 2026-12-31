@@ -78,8 +78,11 @@
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/InGameUI.h"
 #include "GameLogic/GXSinglePlayerCheat.h"
+#include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/PartitionManager.h"
 #include "Common/Money.h"
+#include "Common/Science.h"
+#include <vector>
 #include "GameClient/KeyDefs.h"
 #include "GameClient/Mouse.h"
 #include "GameClient/ParticleSys.h"
@@ -696,6 +699,110 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 				case GXSinglePlayerCheat::ADD_GENERAL_POINT:
 					msgPlayer->addSciencePurchasePoints(1);
 					break;
+				case GXSinglePlayerCheat::ADD_CASH_50K:
+					msgPlayer->getMoney()->deposit(50000, TRUE, FALSE);
+					break;
+				case GXSinglePlayerCheat::TOGGLE_FREE_BUILD:
+					msgPlayer->toggleFreeBuild();
+					break;
+				case GXSinglePlayerCheat::TOGGLE_IGNORE_PREREQS:
+					msgPlayer->toggleIgnorePrereqs();
+					break;
+				case GXSinglePlayerCheat::TOGGLE_UNLIMITED_POWER:
+					msgPlayer->toggleUnlimitedPower();
+					break;
+				case GXSinglePlayerCheat::TOGGLE_GOD_MODE:
+					msgPlayer->toggleGodMode();
+					break;
+				case GXSinglePlayerCheat::TOGGLE_NO_COOLDOWN:
+					msgPlayer->toggleNoCooldown();
+					break;
+				case GXSinglePlayerCheat::HEAL_ALL_UNITS:
+					msgPlayer->healAllObjects();
+					break;
+				case GXSinglePlayerCheat::MAX_VETERANCY_SELECTED:
+				{
+					Bool promotedAny = FALSE;
+					auto promoteIfTrainable = [&](Object *obj)
+					{
+						if (obj && obj->getControllingPlayer() == msgPlayer)
+						{
+							ExperienceTracker *et = obj->getExperienceTracker();
+							if (et && et->isTrainable())
+							{
+								et->setVeterancyLevel(LEVEL_HEROIC, TRUE);
+								promotedAny = TRUE;
+							}
+						}
+					};
+					if (currentlySelectedGroup && !currentlySelectedGroup->isEmpty())
+					{
+						const VecObjectID &selectedObjects = currentlySelectedGroup->getAllIDs();
+						for (VecObjectID::const_iterator it = selectedObjects.begin(); it != selectedObjects.end(); ++it)
+							promoteIfTrainable(findObjectByID(*it));
+					}
+					if (!promotedAny)
+					{
+						auto promoteAllFn = [](Object *obj, void *userData)
+						{
+							Player *owner = static_cast<Player*>(userData);
+							if (obj && obj->getControllingPlayer() == owner)
+							{
+								ExperienceTracker *et = obj->getExperienceTracker();
+								if (et && et->isTrainable())
+									et->setVeterancyLevel(LEVEL_HEROIC, TRUE);
+							}
+						};
+						msgPlayer->iterateObjects(promoteAllFn, msgPlayer);
+					}
+					break;
+				}
+				case GXSinglePlayerCheat::KILL_SELECTED:
+				{
+					if (currentlySelectedGroup)
+					{
+						VecObjectID ids = currentlySelectedGroup->getAllIDs();
+						for (VecObjectID::const_iterator it = ids.begin(); it != ids.end(); ++it)
+						{
+							if (Object *obj = findObjectByID(*it))
+								obj->kill();
+						}
+					}
+					break;
+				}
+				case GXSinglePlayerCheat::UNLOCK_ALL_SCIENCES:
+				{
+					if (TheScienceStore)
+					{
+						std::vector<AsciiString> names = TheScienceStore->friend_getScienceNames();
+						for (size_t i = 0; i < names.size(); ++i)
+						{
+							ScienceType st = TheScienceStore->getScienceFromInternalName(names[i]);
+							if (st != SCIENCE_INVALID && TheScienceStore->isScienceGrantable(st))
+								msgPlayer->grantScience(st);
+						}
+					}
+					break;
+				}
+				case GXSinglePlayerCheat::ADD_GENERAL_POINTS_5:
+					msgPlayer->addSciencePurchasePoints(5);
+					break;
+				case GXSinglePlayerCheat::KILL_ALL_ENEMIES:
+				{
+					std::vector<ObjectID> enemies;
+					for (Object *obj = getFirstObject(); obj != nullptr; obj = obj->getNextObject())
+					{
+						Player *owner = obj->getControllingPlayer();
+						if (owner != nullptr && owner->getRelationship(msgPlayer->getDefaultTeam()) == ENEMIES)
+							enemies.push_back(obj->getID());
+					}
+					for (size_t i = 0; i < enemies.size(); ++i)
+					{
+						if (Object *obj = findObjectByID(enemies[i]))
+							obj->kill();
+					}
+					break;
+				}
 				default:
 					break;
 			}

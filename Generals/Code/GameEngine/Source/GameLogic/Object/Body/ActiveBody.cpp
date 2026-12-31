@@ -339,6 +339,14 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 	if( obj->isEffectivelyDead() )
 		return;
 
+	// GeneralsX @feature trainer God Mode: ignore non-healing damage for player with god mode enabled
+	if (damageInfo->in.m_damageType != DAMAGE_HEALING && !damageInfo->in.m_kill)
+	{
+		Player* owner = obj->getControllingPlayer();
+		if (owner != nullptr && owner->hasGodMode())
+			return;
+	}
+
 	Bool alreadyHandled = FALSE;
 	Bool allowModifier = TRUE;
 	Real amount = m_curArmor.adjustDamage(damageInfo->in.m_damageType, damageInfo->in.m_amount);

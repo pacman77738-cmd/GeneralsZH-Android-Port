@@ -230,11 +230,13 @@ if(NOT WIN32)
     target_sources(corei_gameenginedevice_private INTERFACE
         Include/SDL3GameEngine.h
         Include/SDL3Device/GameClient/AndroidTextEditor.h
+        Include/SDL3Device/GameClient/AndroidTrainerBridge.h
         Include/SDL3Device/GameClient/SDL3Keyboard.h
         Include/SDL3Device/GameClient/SDL3Mouse.h
         Include/SDL3Device/GameClient/TouchInput.h
         Source/SDL3GameEngine.cpp
         Source/SDL3Device/GameClient/AndroidTextEditor.cpp
+        Source/SDL3Device/GameClient/AndroidTrainerBridge.cpp
         Source/SDL3Device/GameClient/SDL3Keyboard.cpp
         Source/SDL3Device/GameClient/SDL3Mouse.cpp
         Source/SDL3Device/GameClient/TouchInput.cpp

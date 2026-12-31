@@ -137,10 +137,39 @@ public class GeneralsZHActivity extends SDLActivity {
         });
     }
 
-    // Back closes the bar (keeping the text) instead of reaching the game. While the keyboard
-    // is up, the keyboard takes the first Back itself.
+    // GeneralsX @feature trainer Floating single-player trainer overlay (TrainerOverlay.java).
+    // Shown only when GXSinglePlayerCheat::menuAvailable() is true on the engine thread.
+    private TrainerOverlay trainerOverlay;
+
+    private static native void nativeTriggerCheat(int cheatId);
+
+    @SuppressWarnings("unused") // called via JNI
+    public void updateTrainerState(final boolean available, final int toggleMask) {
+        runOnUiThread(() -> {
+            if (mLayout == null) {
+                return;
+            }
+            if (trainerOverlay == null) {
+                trainerOverlay = new TrainerOverlay(this, mLayout, GeneralsZHActivity::nativeTriggerCheat, () -> {
+                    if (mSurface != null) {
+                        mSurface.requestFocus();
+                    }
+                });
+            }
+            trainerOverlay.updateState(available, toggleMask);
+        });
+    }
+
+    // Back closes the bar (keeping the text) or the trainer panel instead of reaching the game.
+    // While the keyboard is up, the keyboard takes the first Back itself.
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && trainerOverlay != null && trainerOverlay.isPanelOpen()) {
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                trainerOverlay.closePanel();
+            }
+            return true;
+        }
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && textEditorBar != null && textEditorBar.isShown()) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 textEditorBar.finish(false);

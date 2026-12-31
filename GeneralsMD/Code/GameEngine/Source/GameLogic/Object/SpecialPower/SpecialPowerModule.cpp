@@ -297,6 +297,14 @@ Bool SpecialPowerModule::isReady() const
 	const Object* obj = getObject();
 	const SpecialPowerModuleData *modData = getSpecialPowerModuleData();
 
+	// GeneralsX @feature trainer No Cooldown makes special powers and superweapons ready immediately.
+	if (m_pausedCount == 0 && obj != nullptr)
+	{
+		Player *owner = obj->getControllingPlayer();
+		if (owner != nullptr && owner->hasNoCooldown())
+			return TRUE;
+	}
+
 	if ( obj && modData )
 	{
 		Player *player = getObject()->getControllingPlayer();
@@ -324,6 +332,14 @@ Real SpecialPowerModule::getPercentReady() const
 	{
 			//Don't consider it ready if paused.
 		return 0.99999f;
+	}
+
+	// GeneralsX @feature trainer No Cooldown reports 100% ready for UI timers.
+	if (m_pausedCount == 0 && getObject() != nullptr)
+	{
+		Player *owner = getObject()->getControllingPlayer();
+		if (owner != nullptr && owner->hasNoCooldown())
+			return 1.0f;
 	}
 
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)

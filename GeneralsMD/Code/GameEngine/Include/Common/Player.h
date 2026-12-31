@@ -328,7 +328,7 @@ public:
 	void onUpgradeCompleted( const UpgradeTemplate *upgradeTemplate );				///< An upgrade just finished, do things like tell all objects to recheck UpgradeModules
 	void onUpgradeRemoved(){}					///< An upgrade just got removed, this doesn't do anything now.
 
-#if defined(RTS_DEBUG)
+	// GeneralsX @feature trainer Always compile single-player trainer flags (off by default, not serialized).
 	/// Prereq disabling cheat key
 	void toggleIgnorePrereqs(){ m_DEMO_ignorePrereqs = !m_DEMO_ignorePrereqs; }
 	void enableIgnorePrereqs(Bool enable) { m_DEMO_ignorePrereqs = enable; }
@@ -339,14 +339,27 @@ public:
 	void enableFreeBuild(Bool enable) { m_DEMO_freeBuild = enable; }
 	Bool buildsForFree() const { return m_DEMO_freeBuild; }
 
-#endif
-
 	// GeneralsX @feature Android port 13/11/2026 Instant build, once a debug-build cheat key, is always
 	// compiled: the single-player cheat menu turns it on (GXSinglePlayerCheat.h). Off by default.
 	/// No time building cheat key
 	void toggleInstantBuild(){ m_DEMO_instantBuild = !m_DEMO_instantBuild; }
 	void enableInstantBuild(Bool enable) { m_DEMO_instantBuild = enable; }
 	Bool buildsInstantly() const { return m_DEMO_instantBuild; }
+
+	/// Unlimited power cheat
+	void toggleUnlimitedPower();
+	void enableUnlimitedPower(Bool enable);
+	Bool hasUnlimitedPower() const { return m_GX_unlimitedPower; }
+
+	/// God mode (player's objects take no damage)
+	void toggleGodMode() { m_GX_godMode = !m_GX_godMode; }
+	void enableGodMode(Bool enable) { m_GX_godMode = enable; }
+	Bool hasGodMode() const { return m_GX_godMode; }
+
+	/// No cooldown for special powers and superweapons
+	void toggleNoCooldown() { m_GX_noCooldown = !m_GX_noCooldown; }
+	void enableNoCooldown(Bool enable) { m_GX_noCooldown = enable; }
+	Bool hasNoCooldown() const { return m_GX_noCooldown; }
 
 	///< Power just changed at all.  Didn't make two functions so you can't forget to undo something you didin one of them.
 	///< @todo Can't do edge trigger until after demo; make things check for power on creation
@@ -806,12 +819,13 @@ private:
 	Real									m_cashBountyPercent;
 
 	/// @todo REMOVE (not disable) these cheat keys
-#if defined(RTS_DEBUG)
+	// GeneralsX @feature trainer Always compile single-player trainer flags (not serialized in crc/xfer).
 	Bool									m_DEMO_ignorePrereqs;		///< Can I ignore prereq checks?
 	Bool									m_DEMO_freeBuild;				///< Can I build everything for no money?
-#endif
-
 	Bool									m_DEMO_instantBuild;		///< Can I build anything in one frame?
+	Bool									m_GX_unlimitedPower;		///< Unlimited power / never brownout
+	Bool									m_GX_godMode;						///< Units & buildings ignore non-healing damage
+	Bool									m_GX_noCooldown;				///< Instant special powers & superweapons
 
 	ScoreKeeper						m_scoreKeeper;					///< The local scorekeeper for this player
 

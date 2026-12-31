@@ -126,6 +126,7 @@ static void gxRequestSurfaceFrameRate(SDL_Window *window)
 #endif
 #include "SDL3Device/GameClient/TouchInput.h"
 #include "SDL3Device/GameClient/AndroidTextEditor.h"
+#include "SDL3Device/GameClient/AndroidTrainerBridge.h"
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
 #endif
@@ -3091,6 +3092,8 @@ void SDL3GameEngine::pollSDL3Events(void)
 #if defined(__ANDROID__)
 	// Whatever the EditText bar sent since the last frame, applied on this thread.
 	AndroidTextEditor::pump();
+	// GeneralsX @feature trainer Sync floating TrainerOverlay state and drain queued cheats.
+	AndroidTrainerBridge::pump();
 #endif
 
 #if defined(SAGE_MOBILE_PLATFORM)

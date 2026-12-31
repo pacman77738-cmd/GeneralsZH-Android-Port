@@ -56,11 +56,10 @@
 // ------------------------------------------------------------------------------------------------
 UnsignedInt Money::withdraw(UnsignedInt amountToWithdraw, Bool playSound)
 {
-#if defined(RTS_DEBUG)
+	// GeneralsX @feature trainer Free Build works in release single-player trainer too.
 	Player* player = ThePlayerList->getNthPlayer(m_playerIndex);
 	if (player != nullptr && player->buildsForFree())
 		return 0;
-#endif
 
 	if (amountToWithdraw > m_money)
 		amountToWithdraw = m_money;

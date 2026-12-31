@@ -32,12 +32,63 @@ namespace GXSinglePlayerCheat
 {
 enum Cheat
 {
-	ADD_CASH = 0,          ///< +10000 money
-	TOGGLE_INSTANT_BUILD,  ///< every unit, building and upgrade done at once (Player::buildsInstantly)
-	REVEAL_MAP,            ///< the whole map revealed
-	ADD_GENERAL_POINT,     ///< one General's point (science purchase point)
+	ADD_CASH = 0,               ///< +10000 money
+	TOGGLE_INSTANT_BUILD,       ///< every unit, building and upgrade done at once (Player::buildsInstantly)
+	REVEAL_MAP,                 ///< the whole map revealed
+	ADD_GENERAL_POINT,          ///< one General's point (science purchase point)
+	ADD_CASH_50K,               ///< +50000 money
+	TOGGLE_FREE_BUILD,          ///< build without spending money (Player::buildsForFree)
+	TOGGLE_IGNORE_PREREQS,      ///< ignore tech tree prerequisites (Player::ignoresPrereqs)
+	TOGGLE_UNLIMITED_POWER,     ///< never suffer low power / brownout (Player::hasUnlimitedPower)
+	TOGGLE_GOD_MODE,            ///< player's units and buildings take no damage (Player::hasGodMode)
+	TOGGLE_NO_COOLDOWN,         ///< instant superweapons and General's powers (Player::hasNoCooldown)
+	HEAL_ALL_UNITS,             ///< heal all player units and buildings
+	MAX_VETERANCY_SELECTED,     ///< promote selected player units (or all) to Heroic
+	KILL_SELECTED,              ///< destroy selected objects
+	UNLOCK_ALL_SCIENCES,        ///< grant all grantable sciences / General's powers
+	ADD_GENERAL_POINTS_5,       ///< +5 General's points
+	KILL_ALL_ENEMIES,           ///< destroy all enemy units and buildings
 	COUNT
 };
+
+// GeneralsX @feature trainer Toggle bitmask shared between C++ engine, CheatMenu, JNI bridge and TrainerOverlay.
+enum ToggleMask
+{
+	MASK_INSTANT_BUILD   = 1 << 0,
+	MASK_FREE_BUILD      = 1 << 1,
+	MASK_IGNORE_PREREQS  = 1 << 2,
+	MASK_UNLIMITED_POWER = 1 << 3,
+	MASK_GOD_MODE        = 1 << 4,
+	MASK_NO_COOLDOWN     = 1 << 5,
+};
+
+inline Int toggleBitForCheat(Int cheat)
+{
+	switch (cheat)
+	{
+		case TOGGLE_INSTANT_BUILD:   return MASK_INSTANT_BUILD;
+		case TOGGLE_FREE_BUILD:      return MASK_FREE_BUILD;
+		case TOGGLE_IGNORE_PREREQS:  return MASK_IGNORE_PREREQS;
+		case TOGGLE_UNLIMITED_POWER: return MASK_UNLIMITED_POWER;
+		case TOGGLE_GOD_MODE:        return MASK_GOD_MODE;
+		case TOGGLE_NO_COOLDOWN:     return MASK_NO_COOLDOWN;
+		default:                     return 0;
+	}
+}
+
+inline Int currentToggleMask(const Player *player)
+{
+	if (!player)
+		return 0;
+	Int mask = 0;
+	if (player->buildsInstantly())   mask |= MASK_INSTANT_BUILD;
+	if (player->buildsForFree())     mask |= MASK_FREE_BUILD;
+	if (player->ignoresPrereqs())    mask |= MASK_IGNORE_PREREQS;
+	if (player->hasUnlimitedPower()) mask |= MASK_UNLIMITED_POWER;
+	if (player->hasGodMode())        mask |= MASK_GOD_MODE;
+	if (player->hasNoCooldown())     mask |= MASK_NO_COOLDOWN;
+	return mask;
+}
 
 /// Humans in the game's own slots (TheGameInfo: skirmish, General's Challenge, network game, or the
 /// slots a replay recorded). A campaign mission has no slots, so it counts none.

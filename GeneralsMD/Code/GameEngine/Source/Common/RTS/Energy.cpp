@@ -67,6 +67,10 @@ Energy::Energy()
 //-----------------------------------------------------------------------------
 Int Energy::getProduction() const
 {
+	// GeneralsX @feature trainer Unlimited Power keeps supply above consumption even if sabotaged.
+	if (m_owner != nullptr && m_owner->hasUnlimitedPower())
+		return (m_energyProduction > m_energyConsumption + 100) ? m_energyProduction : (m_energyConsumption + 100);
+
 	if( TheGameLogic->getFrame() < m_powerSabotagedTillFrame )
 	{
 		//Power sabotaged, therefore no power.
@@ -79,6 +83,12 @@ Int Energy::getProduction() const
 Real Energy::getEnergySupplyRatio() const
 {
 	DEBUG_ASSERTCRASH(m_energyProduction >= 0 && m_energyConsumption >= 0, ("neg Energy numbers"));
+
+	if (m_owner != nullptr && m_owner->hasUnlimitedPower())
+	{
+		Int prod = getProduction();
+		return m_energyConsumption == 0 ? (Real)prod : (Real)prod / (Real)m_energyConsumption;
+	}
 
 	if( TheGameLogic->getFrame() < m_powerSabotagedTillFrame )
 	{
@@ -95,6 +105,9 @@ Real Energy::getEnergySupplyRatio() const
 //-------------------------------------------------------------------------------------------------
 Bool Energy::hasSufficientPower() const
 {
+	if (m_owner != nullptr && m_owner->hasUnlimitedPower())
+		return TRUE;
+
 	if( TheGameLogic->getFrame() < m_powerSabotagedTillFrame )
 	{
 		//Power sabotaged, therefore no power.
