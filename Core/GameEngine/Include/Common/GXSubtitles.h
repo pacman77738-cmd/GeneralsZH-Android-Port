@@ -44,7 +44,7 @@ namespace GXSubtitles
 #if defined(__ANDROID__)
 			char path[256];
 			const int userId = (int)(getuid() / 100000);
-			snprintf(path, sizeof(path), "/data/user/%d/com.generalsx.zerohour/files/subtitles", userId);
+			snprintf(path, sizeof(path), "/data/user/%d/com.generalsx.zerohour.trainer/files/subtitles", userId);
 			s_state = access(path, F_OK) == 0 ? 1 : 0;
 #endif
 		}

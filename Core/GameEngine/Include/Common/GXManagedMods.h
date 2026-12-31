@@ -54,7 +54,7 @@ namespace GXManagedMods
 #if defined(__ANDROID__)
 			char path[256];
 			const int userId = (int)(getuid() / 100000);
-			snprintf(path, sizeof(path), "/data/user/%d/com.generalsx.zerohour/files/mods_active.txt", userId);
+			snprintf(path, sizeof(path), "/data/user/%d/com.generalsx.zerohour.trainer/files/mods_active.txt", userId);
 			FILE *fp = fopen(path, "r");
 			if (fp != nullptr)
 			{
