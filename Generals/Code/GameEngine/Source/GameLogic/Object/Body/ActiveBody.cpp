@@ -339,13 +339,10 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 	if( obj->isEffectivelyDead() )
 		return;
 
-	// GeneralsX @feature trainer God Mode: ignore non-healing damage for player with god mode enabled
-	if (damageInfo->in.m_damageType != DAMAGE_HEALING && !damageInfo->in.m_kill)
-	{
-		Player* owner = obj->getControllingPlayer();
-		if (owner != nullptr && owner->hasGodMode())
-			return;
-	}
+	// GeneralsX @feature trainer God Mode: prevent health loss and disabling effects,
+	// but let attemptDamage finish so m_lastDamageInfo, setAttackedBy, and retaliation still run.
+	const Bool gxGodMode = (damageInfo->in.m_damageType != DAMAGE_HEALING && !damageInfo->in.m_kill &&
+		obj->getControllingPlayer() != nullptr && obj->getControllingPlayer()->hasGodMode());
 
 	Bool alreadyHandled = FALSE;
 	Bool allowModifier = TRUE;
@@ -362,6 +359,12 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 
 		case DAMAGE_KILLPILOT:
 		{
+			if (gxGodMode)
+			{
+				alreadyHandled = TRUE;
+				allowModifier = FALSE;
+				break;
+			}
 			// This type of damage doesn't actually damage the unit, but it does kill it's
 			// pilot, in the case of a vehicle.
 			if( obj->isKindOf( KINDOF_VEHICLE ) )
@@ -396,7 +399,7 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 	{
 		BodyDamageType oldState = m_curDamageState;
 
-		if (!alreadyHandled)
+		if (!alreadyHandled && !gxGodMode)
 		{
 			// do the damage simplistic damage subtraction
 			internalChangeHealth( -amount );
@@ -426,8 +429,8 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 #endif
 
 		// record the actual damage done from this, and when it happened
-		damageInfo->out.m_actualDamageDealt = amount;
-		damageInfo->out.m_actualDamageClipped = m_prevHealth - m_currentHealth;
+		damageInfo->out.m_actualDamageDealt = gxGodMode ? 0.0f : amount;
+		damageInfo->out.m_actualDamageClipped = gxGodMode ? 0.0f : (m_prevHealth - m_currentHealth);
 
 		// then copy the whole DamageInfo struct for easy lookup
 		// (object pointer loses scope as soon as atteptdamage's caller ends)

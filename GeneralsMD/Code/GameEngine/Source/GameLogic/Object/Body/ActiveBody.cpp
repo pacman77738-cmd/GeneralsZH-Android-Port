@@ -357,13 +357,10 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 	if( obj->isEffectivelyDead() )
 		return;
 
-	// GeneralsX @feature trainer God Mode: ignore non-healing damage for player with god mode enabled
-	if (damageInfo->in.m_damageType != DAMAGE_HEALING && !damageInfo->in.m_kill)
-	{
-		Player* owner = obj->getControllingPlayer();
-		if (owner != nullptr && owner->hasGodMode())
-			return;
-	}
+	// GeneralsX @feature trainer God Mode: prevent health loss and disabling effects,
+	// but let attemptDamage finish so m_lastDamageInfo, setAttackedBy, and retaliation still run.
+	const Bool gxGodMode = (damageInfo->in.m_damageType != DAMAGE_HEALING && !damageInfo->in.m_kill &&
+		obj->getControllingPlayer() != nullptr && obj->getControllingPlayer()->hasGodMode());
 
 	Object *damager = TheGameLogic->findObjectByID( damageInfo->in.m_sourceID );
 	if( damager )
@@ -391,6 +388,12 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 
 		case DAMAGE_KILLPILOT:
 		{
+			if (gxGodMode)
+			{
+				alreadyHandled = TRUE;
+				allowModifier = FALSE;
+				break;
+			}
 			// This type of damage doesn't actually damage the unit, but it does kill it's
 			// pilot, in the case of a vehicle.
 			if( obj->isKindOf( KINDOF_VEHICLE ) )
@@ -491,6 +494,12 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 
 		case DAMAGE_STATUS:
 		{
+			if (gxGodMode)
+			{
+				alreadyHandled = TRUE;
+				allowModifier = FALSE;
+				break;
+			}
 			// Damage amount is msec time we set the status given in damageStatusType
 			Real realFramesToStatusFor = ConvertDurationFromMsecsToFrames(amount);
 			obj->doStatusDamage( damageInfo->in.m_damageStatusType , REAL_TO_INT_CEIL(realFramesToStatusFor) );
@@ -502,23 +511,31 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 
 	if( IsSubdualDamage(damageInfo->in.m_damageType) )
 	{
-		if( !canBeSubdued() )
-			return;
-
-		// TheSuperHackers @bugfix Stubbjax 20/09/2025 The isSubdued() function now directly checks status instead
-		// of health to prevent indefinite subdue status when internally shifting health across the threshold.
-		Bool wasSubdued = isSubdued();
-		internalAddSubdualDamage(amount);
-		Bool nowSubdued = m_maxHealth <= m_currentSubdualDamage;
-		alreadyHandled = TRUE;
-		allowModifier = FALSE;
-
-		if( wasSubdued != nowSubdued )
+		if (gxGodMode)
 		{
-			onSubdualChange(nowSubdued);
+			alreadyHandled = TRUE;
+			allowModifier = FALSE;
 		}
+		else
+		{
+			if( !canBeSubdued() )
+				return;
 
-		getObject()->notifySubdualDamage(amount);
+			// TheSuperHackers @bugfix Stubbjax 20/09/2025 The isSubdued() function now directly checks status instead
+			// of health to prevent indefinite subdue status when internally shifting health across the threshold.
+			Bool wasSubdued = isSubdued();
+			internalAddSubdualDamage(amount);
+			Bool nowSubdued = m_maxHealth <= m_currentSubdualDamage;
+			alreadyHandled = TRUE;
+			allowModifier = FALSE;
+
+			if( wasSubdued != nowSubdued )
+			{
+				onSubdualChange(nowSubdued);
+			}
+
+			getObject()->notifySubdualDamage(amount);
+		}
 	}
 
 	if (allowModifier)
@@ -542,7 +559,7 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 			amount = m_currentHealth;
 		}
 
-		if (!alreadyHandled)
+		if (!alreadyHandled && !gxGodMode)
 		{
 			// do the damage simplistic damage subtraction
 			internalChangeHealth( -amount );
@@ -571,8 +588,8 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 #endif
 
 		// record the actual damage done from this, and when it happened
-		damageInfo->out.m_actualDamageDealt = amount;
-		damageInfo->out.m_actualDamageClipped = m_prevHealth - m_currentHealth;
+		damageInfo->out.m_actualDamageDealt = gxGodMode ? 0.0f : amount;
+		damageInfo->out.m_actualDamageClipped = gxGodMode ? 0.0f : (m_prevHealth - m_currentHealth);
 
 		// then copy the whole DamageInfo struct for easy lookup
 		// (object pointer loses scope as soon as atteptdamage's caller ends)
