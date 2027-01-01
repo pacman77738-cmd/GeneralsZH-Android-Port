@@ -550,4 +550,6 @@
     <string name="trainer_gen_pt_1">+1 장군 포인트</string>
     <string name="trainer_reveal_map">지도 공개</string>
     <string name="trainer_kill_enemies">모든 적 제거</string>
+    <string name="trainer_btn_deselect">해제</string>
+    <string name="trainer_btn_pan">이동</string>
 </resources>

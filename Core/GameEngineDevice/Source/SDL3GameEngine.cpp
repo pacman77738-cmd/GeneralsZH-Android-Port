@@ -1589,6 +1589,22 @@ void handleTouchEvent(SDL_Window *window, const SDL_Event &event)
 			// on the dialog when the finger lifted. A touch the window manager would route
 			// to a widget goes down the PENDING path instead, whose release asks the
 			// manager first and stops there when the manager takes the input.
+			// GeneralsX @feature trainer Pan Lock: battlefield touches immediately pan the camera
+			// without ever issuing move/attack/rally-point orders or box-select. UI touches remain normal.
+			if (AndroidTrainerBridge::isPanLockEnabled() &&
+			    TheGameLogic != nullptr && TheGameLogic->isInGame() && !TheGameLogic->isInShellGame() &&
+			    !touchPointBelongsToUi(px, py)) {
+				s_touch.finger1 = event.tfinger.fingerID;
+				s_touch.phase = TouchState::PANNING;
+				s_touch.downX = s_touch.lastX = px;
+				s_touch.downY = s_touch.lastY = py;
+				s_touch.downTicks = SDL_GetTicks();
+				s_touch.panLastPxX = px;
+				s_touch.panLastPxY = py;
+				resetPanSamples();
+				recordPanSample(px, py, event.tfinger.timestamp);
+				break;
+			}
 			if (TheInGameUI && TheInGameUI->getGUICommand() != nullptr && !touchPointBelongsToUi(px, py)) {
 				s_touch.finger1 = event.tfinger.fingerID;
 				s_touch.phase = TouchState::TARGETING;

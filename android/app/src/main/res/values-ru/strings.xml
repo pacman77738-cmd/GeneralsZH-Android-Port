@@ -552,4 +552,6 @@
     <string name="trainer_gen_pt_1">+1 оч. генерала</string>
     <string name="trainer_reveal_map">Открыть карту</string>
     <string name="trainer_kill_enemies">Убить врагов</string>
+    <string name="trainer_btn_deselect">СБРОС</string>
+    <string name="trainer_btn_pan">КАМЕРА</string>
 </resources>

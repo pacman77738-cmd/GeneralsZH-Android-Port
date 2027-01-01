@@ -550,4 +550,6 @@
     <string name="trainer_gen_pt_1">+1 نقطة جنرال</string>
     <string name="trainer_reveal_map">كشف الخريطة</string>
     <string name="trainer_kill_enemies">قتل كل الأعداء</string>
+    <string name="trainer_btn_deselect">إلغاء</string>
+    <string name="trainer_btn_pan">تحريك</string>
 </resources>

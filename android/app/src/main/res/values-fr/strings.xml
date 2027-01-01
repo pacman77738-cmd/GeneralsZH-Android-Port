@@ -550,4 +550,6 @@
     <string name="trainer_gen_pt_1">+1 pt général</string>
     <string name="trainer_reveal_map">Révéler carte</string>
     <string name="trainer_kill_enemies">Tuer ennemis</string>
+    <string name="trainer_btn_deselect">DÉSÉL.</string>
+    <string name="trainer_btn_pan">PAN</string>
 </resources>

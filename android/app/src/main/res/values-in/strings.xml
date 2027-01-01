@@ -518,4 +518,6 @@
     <string name="trainer_gen_pt_1">+1 Poin Jenderal</string>
     <string name="trainer_reveal_map">Buka Peta</string>
     <string name="trainer_kill_enemies">Basmi Musuh</string>
+    <string name="trainer_btn_deselect">LEPAS</string>
+    <string name="trainer_btn_pan">GESER</string>
 </resources>

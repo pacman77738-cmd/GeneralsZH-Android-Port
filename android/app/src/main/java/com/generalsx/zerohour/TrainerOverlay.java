@@ -22,9 +22,9 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 
-// GeneralsX @feature trainer Floating single-player trainer overlay attached to GeneralsZHActivity.
-// Shows a draggable pill button only while a single-player / skirmish / challenge game is active
-// (GXSinglePlayerCheat::menuAvailable()). All actions forward MSG_GX_SINGLE_PLAYER_CHEAT via JNI.
+// GeneralsX @feature trainer Floating Control Dock + Single-Player Trainer overlay.
+// Dock provides: Eye (hide/show all other floating buttons, draggable), Unselect (1-tap deselect),
+// Pan Lock (1-finger camera pan only without moving units/rally points), and Cheats (single-player).
 // All methods run on the UI thread.
 final class TrainerOverlay {
 
@@ -54,7 +54,7 @@ final class TrainerOverlay {
     static final int MASK_NO_COOLDOWN     = 1 << 5;
 
     private static final int COLOR_GOLD         = 0xFFFFB901;
-    private static final int COLOR_BG_FAB       = 0xCC101418;
+    private static final int COLOR_BG_DOCK      = 0xCC101418;
     private static final int COLOR_BG_PANEL     = 0xF0141920;
     private static final int COLOR_BG_BACKDROP  = 0x80000000;
     private static final int COLOR_BTN_NORMAL   = 0xFF232A34;
@@ -63,12 +63,19 @@ final class TrainerOverlay {
     private static final int COLOR_BTN_DANGER   = 0xFF4A2024;
     private static final int COLOR_DANGER_EDGE  = 0xFFD9534F;
     private static final int COLOR_ACTIVE_EDGE  = 0xFF4CD964;
+    private static final int COLOR_MUTED_EDGE   = 0xFF6B7280;
     private static final int COLOR_TEXT_MAIN    = 0xFFF2F4F7;
     private static final int COLOR_TEXT_SECTION = 0xFFFFC93C;
     private static final int COLOR_TEXT_ACTIVE  = 0xFF9BFFAE;
 
+    private static final long IDLE_FADE_DELAY_MS = 3500L;
+    private static final float IDLE_ALPHA = 0.45f;
+    private static final float IDLE_ALPHA_PAN_ACTIVE = 0.65f;
+
     interface Listener {
         void onCheatTriggered(int cheatId);
+        void onDeselect();
+        void onPanLockChanged(boolean locked);
     }
 
     private static final class ToggleEntry {
@@ -89,13 +96,28 @@ final class TrainerOverlay {
     private final Runnable restoreGameFocus;
     private final int touchSlop;
 
-    private TextView fab;
+    private LinearLayout dock;
+    private TextView eyeBtn;
+    private TextView unselectBtn;
+    private TextView panBtn;
+    private TextView cheatBtn;
+
     private FrameLayout backdrop;
     private LinearLayout panel;
     private final List<ToggleEntry> toggleEntries = new ArrayList<>();
 
-    private boolean available;
+    private boolean inMatch;
+    private boolean cheatsAvailable;
+    private boolean panLock;
+    private boolean dockExpanded = true;
     private int toggleMask;
+
+    private final Runnable fadeDockTask = () -> {
+        if (dock != null && inMatch && !isPanelOpen()) {
+            float target = panLock ? IDLE_ALPHA_PAN_ACTIVE : IDLE_ALPHA;
+            dock.animate().alpha(target).setDuration(250).start();
+        }
+    };
 
     TrainerOverlay(Activity activity, ViewGroup parent, Listener listener, Runnable restoreGameFocus) {
         this.activity = activity;
@@ -109,34 +131,43 @@ final class TrainerOverlay {
         return backdrop != null && backdrop.getVisibility() == View.VISIBLE;
     }
 
-    void updateState(boolean isAvailable, int newToggleMask) {
-        this.available = isAvailable;
+    void updateState(boolean isInMatch, boolean isCheatsAvailable, int newToggleMask, boolean newPanLock) {
+        this.inMatch = isInMatch;
+        this.cheatsAvailable = isCheatsAvailable;
         this.toggleMask = newToggleMask;
+        this.panLock = newPanLock;
 
-        if (!isAvailable) {
+        if (!isInMatch) {
             closePanel();
-            if (fab != null) {
-                fab.setVisibility(View.GONE);
+            if (dock != null) {
+                dock.removeCallbacks(fadeDockTask);
+                dock.setVisibility(View.GONE);
             }
             return;
         }
 
         ensureViews();
-        fab.setVisibility(View.VISIBLE);
-        if (!isPanelOpen()) {
-            fab.bringToFront();
-        }
+        dock.setVisibility(View.VISIBLE);
+        refreshDockControls();
         refreshToggleViews();
+        if (!isPanelOpen()) {
+            dock.bringToFront();
+        }
+        bumpDockOpacity();
     }
 
     void openPanel() {
-        if (!available) {
+        if (!cheatsAvailable) {
             return;
         }
         ensureViews();
         refreshToggleViews();
         backdrop.setVisibility(View.VISIBLE);
         backdrop.bringToFront();
+        if (dock != null) {
+            dock.removeCallbacks(fadeDockTask);
+            dock.setAlpha(1.0f);
+        }
     }
 
     void closePanel() {
@@ -144,41 +175,103 @@ final class TrainerOverlay {
             return;
         }
         backdrop.setVisibility(View.GONE);
-        if (fab != null && available) {
-            fab.bringToFront();
+        if (dock != null && inMatch) {
+            dock.bringToFront();
+            bumpDockOpacity();
         }
         restoreGameFocus.run();
     }
 
-    private void ensureViews() {
-        if (fab != null && backdrop != null) {
+    private void bumpDockOpacity() {
+        if (dock == null) {
             return;
         }
-        createFab();
+        dock.animate().cancel();
+        dock.setAlpha(1.0f);
+        dock.removeCallbacks(fadeDockTask);
+        if (!isPanelOpen()) {
+            dock.postDelayed(fadeDockTask, IDLE_FADE_DELAY_MS);
+        }
+    }
+
+    private void ensureViews() {
+        if (dock != null && backdrop != null) {
+            return;
+        }
+        createDock();
         createPanel();
     }
 
-    private void createFab() {
-        fab = new TextView(activity);
-        fab.setText(R.string.trainer_fab_label);
-        fab.setTextColor(COLOR_GOLD);
-        fab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        fab.setTypeface(Typeface.DEFAULT_BOLD);
-        fab.setGravity(Gravity.CENTER);
-        fab.setPadding(dp(10), dp(6), dp(10), dp(6));
-        fab.setBackground(makeRoundedBg(COLOR_BG_FAB, COLOR_GOLD, dp(1), dp(14)));
-        fab.setVisibility(View.GONE);
+    private void createDock() {
+        dock = new LinearLayout(activity);
+        dock.setOrientation(LinearLayout.HORIZONTAL);
+        dock.setGravity(Gravity.CENTER_VERTICAL);
+        dock.setBackground(makeRoundedBg(COLOR_BG_DOCK, COLOR_BTN_STROKE, dp(1), dp(16)));
+        dock.setPadding(dp(4), dp(4), dp(4), dp(4));
+        dock.setVisibility(View.GONE);
+        dock.setClickable(true);
 
-        int marginLeft = dp(12) + getSafeInsetLeft();
-        int marginTop = dp(52);
+        // Eye toggle button (also acts as drag handle for the entire dock)
+        eyeBtn = makeDockButton("\uD83D\uDC41", COLOR_BG_DOCK, COLOR_GOLD, COLOR_GOLD);
+        LinearLayout.LayoutParams eyeLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dock.addView(eyeBtn, eyeLp);
+
+        // Unselect / Cancel button
+        unselectBtn = makeDockButton(
+            "\u2715 " + activity.getString(R.string.trainer_btn_deselect),
+            COLOR_BTN_NORMAL, COLOR_BTN_STROKE, COLOR_TEXT_MAIN);
+        LinearLayout.LayoutParams unselLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        unselLp.leftMargin = dp(4);
+        unselectBtn.setOnClickListener(v -> {
+            bumpDockOpacity();
+            listener.onDeselect();
+            flashButton(unselectBtn, COLOR_BTN_NORMAL, COLOR_BTN_STROKE, COLOR_TEXT_MAIN);
+        });
+        dock.addView(unselectBtn, unselLp);
+
+        // Pan Lock toggle button (1-finger camera scroll only)
+        panBtn = makeDockButton(
+            "\u270B " + activity.getString(R.string.trainer_btn_pan),
+            COLOR_BTN_NORMAL, COLOR_BTN_STROKE, COLOR_TEXT_MAIN);
+        LinearLayout.LayoutParams panLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        panLp.leftMargin = dp(4);
+        panBtn.setOnClickListener(v -> {
+            panLock = !panLock;
+            refreshDockControls();
+            bumpDockOpacity();
+            listener.onPanLockChanged(panLock);
+        });
+        dock.addView(panBtn, panLp);
+
+        // Cheats button (only visible in single-player / skirmish / challenge)
+        cheatBtn = makeDockButton(
+            activity.getString(R.string.trainer_fab_label),
+            COLOR_BTN_NORMAL, COLOR_GOLD, COLOR_GOLD);
+        LinearLayout.LayoutParams cheatLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cheatLp.leftMargin = dp(4);
+        cheatBtn.setOnClickListener(v -> {
+            bumpDockOpacity();
+            if (isPanelOpen()) {
+                closePanel();
+            } else {
+                openPanel();
+            }
+        });
+        dock.addView(cheatBtn, cheatLp);
+
         RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.leftMargin = marginLeft;
-        lp.topMargin = marginTop;
-        parent.addView(fab, lp);
+        lp.leftMargin = dp(12) + getSafeInsetLeft();
+        lp.topMargin = dp(52);
+        parent.addView(dock, lp);
 
-        fab.setOnTouchListener(new View.OnTouchListener() {
+        // Dragging or tapping the Eye button moves the whole dock or toggles visibility of other buttons.
+        eyeBtn.setOnTouchListener(new View.OnTouchListener() {
             private float downRawX;
             private float downRawY;
             private int startLeft;
@@ -189,12 +282,13 @@ final class TrainerOverlay {
             public boolean onTouch(View v, MotionEvent event) {
                 switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN: {
-                        ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+                        ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) dock.getLayoutParams();
                         downRawX = event.getRawX();
                         downRawY = event.getRawY();
                         startLeft = mlp.leftMargin;
                         startTop = mlp.topMargin;
                         dragging = false;
+                        bumpDockOpacity();
                         return true;
                     }
                     case MotionEvent.ACTION_MOVE: {
@@ -204,33 +298,105 @@ final class TrainerOverlay {
                             dragging = true;
                         }
                         if (dragging) {
-                            ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
-                            int maxLeft = Math.max(0, parent.getWidth() - v.getWidth() - dp(4));
-                            int maxTop = Math.max(0, parent.getHeight() - v.getHeight() - dp(4));
+                            ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) dock.getLayoutParams();
+                            int maxLeft = Math.max(0, parent.getWidth() - dock.getWidth() - dp(4));
+                            int maxTop = Math.max(0, parent.getHeight() - dock.getHeight() - dp(4));
                             mlp.leftMargin = clamp((int) (startLeft + dx), dp(4), maxLeft);
                             mlp.topMargin = clamp((int) (startTop + dy), dp(4), maxTop);
-                            v.setLayoutParams(mlp);
+                            dock.setLayoutParams(mlp);
                         }
                         return true;
                     }
                     case MotionEvent.ACTION_UP: {
                         if (!dragging) {
-                            if (isPanelOpen()) {
-                                closePanel();
-                            } else {
-                                openPanel();
-                            }
+                            dockExpanded = !dockExpanded;
+                            refreshDockControls();
+                            clampDockInsideParent();
                         }
+                        bumpDockOpacity();
                         return true;
                     }
                     case MotionEvent.ACTION_CANCEL:
                         dragging = false;
+                        bumpDockOpacity();
                         return true;
                     default:
                         return false;
                 }
             }
         });
+    }
+
+    private void clampDockInsideParent() {
+        if (dock == null) {
+            return;
+        }
+        dock.post(() -> {
+            if (dock == null || parent.getWidth() <= 0 || parent.getHeight() <= 0) {
+                return;
+            }
+            ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) dock.getLayoutParams();
+            int maxLeft = Math.max(0, parent.getWidth() - dock.getWidth() - dp(4));
+            int maxTop = Math.max(0, parent.getHeight() - dock.getHeight() - dp(4));
+            int clampedLeft = clamp(mlp.leftMargin, dp(4), maxLeft);
+            int clampedTop = clamp(mlp.topMargin, dp(4), maxTop);
+            if (clampedLeft != mlp.leftMargin || clampedTop != mlp.topMargin) {
+                mlp.leftMargin = clampedLeft;
+                mlp.topMargin = clampedTop;
+                dock.setLayoutParams(mlp);
+            }
+        });
+    }
+
+    private void refreshDockControls() {
+        if (dock == null) {
+            return;
+        }
+        if (eyeBtn != null) {
+            int eyeStroke = dockExpanded ? COLOR_GOLD : COLOR_MUTED_EDGE;
+            int eyeText = dockExpanded ? COLOR_GOLD : 0xFFB0B7C3;
+            eyeBtn.setBackground(makeRoundedBg(COLOR_BTN_NORMAL, eyeStroke, dp(1), dp(12)));
+            eyeBtn.setTextColor(eyeText);
+        }
+        int vis = dockExpanded ? View.VISIBLE : View.GONE;
+        if (unselectBtn != null) {
+            unselectBtn.setVisibility(vis);
+        }
+        if (panBtn != null) {
+            panBtn.setVisibility(vis);
+            if (panLock) {
+                panBtn.setBackground(makeRoundedBg(COLOR_BTN_ACTIVE, COLOR_ACTIVE_EDGE, dp(1), dp(12)));
+                panBtn.setTextColor(COLOR_TEXT_ACTIVE);
+            } else {
+                panBtn.setBackground(makeRoundedBg(COLOR_BTN_NORMAL, COLOR_BTN_STROKE, dp(1), dp(12)));
+                panBtn.setTextColor(COLOR_TEXT_MAIN);
+            }
+        }
+        if (cheatBtn != null) {
+            cheatBtn.setVisibility((dockExpanded && cheatsAvailable) ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private TextView makeDockButton(String label, int bgColor, int strokeColor, int textColor) {
+        TextView tv = new TextView(activity);
+        tv.setText(label);
+        tv.setTextColor(textColor);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setGravity(Gravity.CENTER);
+        tv.setPadding(dp(9), dp(5), dp(9), dp(5));
+        tv.setSingleLine(true);
+        tv.setBackground(makeRoundedBg(bgColor, strokeColor, dp(1), dp(12)));
+        return tv;
+    }
+
+    private void flashButton(TextView btn, int baseBg, int baseStroke, int baseText) {
+        btn.setBackground(makeRoundedBg(COLOR_GOLD, COLOR_GOLD, dp(1), dp(12)));
+        btn.setTextColor(Color.BLACK);
+        btn.postDelayed(() -> {
+            btn.setBackground(makeRoundedBg(baseBg, baseStroke, dp(1), dp(12)));
+            btn.setTextColor(baseText);
+        }, 140);
     }
 
     private void createPanel() {
@@ -245,9 +411,8 @@ final class TrainerOverlay {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackground(makeRoundedBg(COLOR_BG_PANEL, COLOR_GOLD, dp(2), dp(10)));
         panel.setPadding(dp(12), dp(10), dp(12), dp(12));
-        panel.setClickable(true); // prevent backdrop click from closing when tapping inside card
+        panel.setClickable(true);
 
-        // Header row
         LinearLayout header = new LinearLayout(activity);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -273,7 +438,6 @@ final class TrainerOverlay {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         panel.addView(header);
 
-        // Scrollable content area
         ScrollView scroll = new ScrollView(activity);
         scroll.setVerticalScrollBarEnabled(true);
         LinearLayout content = new LinearLayout(activity);
@@ -402,7 +566,7 @@ final class TrainerOverlay {
         toggleEntries.add(entry);
         applyToggleStyle(entry);
         btn.setOnClickListener(v -> {
-            toggleMask ^= maskBit; // optimistic immediate feedback until native pushes next frame state
+            toggleMask ^= maskBit;
             applyToggleStyle(entry);
             listener.onCheatTriggered(cheatId);
         });

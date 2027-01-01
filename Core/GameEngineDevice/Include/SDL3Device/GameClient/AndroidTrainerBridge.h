@@ -16,10 +16,12 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature trainer JNI bridge between the floating Android TrainerOverlay and the engine.
+// GeneralsX @feature trainer JNI bridge between the floating Android TrainerOverlay/Control Dock
+// and the engine.
 #pragma once
 
 namespace AndroidTrainerBridge
 {
 	void pump();
+	bool isPanLockEnabled();
 }

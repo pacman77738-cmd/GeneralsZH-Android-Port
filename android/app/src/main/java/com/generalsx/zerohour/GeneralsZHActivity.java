@@ -137,26 +137,39 @@ public class GeneralsZHActivity extends SDLActivity {
         });
     }
 
-    // GeneralsX @feature trainer Floating single-player trainer overlay (TrainerOverlay.java).
-    // Shown only when GXSinglePlayerCheat::menuAvailable() is true on the engine thread.
+    // GeneralsX @feature trainer Floating Control Dock + single-player trainer overlay (TrainerOverlay.java).
+    // Dock shows during any match (Eye, Unselect, Pan Lock); Cheats button shows only when
+    // GXSinglePlayerCheat::menuAvailable() is true on the engine thread.
     private TrainerOverlay trainerOverlay;
 
     private static native void nativeTriggerCheat(int cheatId);
+    private static native void nativeDeselect();
+    private static native void nativeSetPanLock(boolean locked);
 
     @SuppressWarnings("unused") // called via JNI
-    public void updateTrainerState(final boolean available, final int toggleMask) {
+    public void updateTrainerState(final boolean inMatch, final boolean cheatsAvailable, final int toggleMask, final boolean panLock) {
         runOnUiThread(() -> {
             if (mLayout == null) {
                 return;
             }
             if (trainerOverlay == null) {
-                trainerOverlay = new TrainerOverlay(this, mLayout, GeneralsZHActivity::nativeTriggerCheat, () -> {
+                trainerOverlay = new TrainerOverlay(this, mLayout, new TrainerOverlay.Listener() {
+                    @Override public void onCheatTriggered(int cheatId) {
+                        nativeTriggerCheat(cheatId);
+                    }
+                    @Override public void onDeselect() {
+                        nativeDeselect();
+                    }
+                    @Override public void onPanLockChanged(boolean locked) {
+                        nativeSetPanLock(locked);
+                    }
+                }, () -> {
                     if (mSurface != null) {
                         mSurface.requestFocus();
                     }
                 });
             }
-            trainerOverlay.updateState(available, toggleMask);
+            trainerOverlay.updateState(inMatch, cheatsAvailable, toggleMask, panLock);
         });
     }
 

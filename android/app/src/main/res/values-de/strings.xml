@@ -550,4 +550,6 @@
     <string name="trainer_gen_pt_1">+1 Generalspkt.</string>
     <string name="trainer_reveal_map">Karte aufdecken</string>
     <string name="trainer_kill_enemies">Alle Feinde zerst.</string>
+    <string name="trainer_btn_deselect">ABWÄHL.</string>
+    <string name="trainer_btn_pan">PAN</string>
 </resources>

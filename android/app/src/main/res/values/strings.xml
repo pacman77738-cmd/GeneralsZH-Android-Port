@@ -557,4 +557,6 @@
     <string name="trainer_gen_pt_1">+1 General Pt</string>
     <string name="trainer_reveal_map">Reveal Map</string>
     <string name="trainer_kill_enemies">Kill All Enemies</string>
+    <string name="trainer_btn_deselect">UNSELECT</string>
+    <string name="trainer_btn_pan">PAN</string>
 </resources>
