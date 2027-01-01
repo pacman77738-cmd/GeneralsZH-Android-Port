@@ -1874,7 +1874,9 @@ void DX8TextureCategoryClass::Render()
 
 
 //--------------------------------------------------------------------
-		if (mesh->Get_ObjectScale() != 1.0f)
+		// World Armies @bugfix Normalize normals when world_transform scales a mesh even if Get_ObjectScale() == 1.0f
+		const bool scaled = mesh->Get_ObjectScale() != 1.0f || (!identity && WWMath::Fabs(world_transform->Get_X_Vector().Length2() - 1.0f) > 0.005f);
+		if (scaled)
 			DX8Wrapper::Set_DX8_Render_State(D3DRS_NORMALIZENORMALS, TRUE);
 //--------------------------------------------------------------------
 		/*
@@ -1941,7 +1943,7 @@ void DX8TextureCategoryClass::Render()
 				renderer->Render(mesh->Get_Base_Vertex_Offset());
 		}
 //--------------------------------------------------------------------
-		if (mesh->Get_ObjectScale() != 1.0f)
+		if (scaled)
 			DX8Wrapper::Set_DX8_Render_State(D3DRS_NORMALIZENORMALS, FALSE);
 //--------------------------------------------------------------------
 

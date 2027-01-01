@@ -229,6 +229,7 @@ static PoolSizeRec PoolSizes[] =
 	{ "DefaultProductionExitUpdate", 32, 32 },
 	{ "SpawnPointProductionExitUpdate", 32, 32 },
 	{ "SpawnBehavior", 32, 32 },
+	{ "CarrierDeckUpdate", 32, 32 },
 	{ "SpecialPowerCompletionDie", 32, 32 },
 	{ "SpecialPowerCreate", 32, 32 },
 	{ "PreorderCreate", 32, 32 },

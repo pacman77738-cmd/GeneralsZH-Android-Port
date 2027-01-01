@@ -5864,6 +5864,10 @@ void Object::doCommandButtonAtPosition( const CommandButton *commandButton, cons
 						}
 						setWeaponLock( commandButton->getWeaponSlot(), LOCKED_TEMPORARILY );
 						ai->aiAttackPosition( pos, commandButton->getMaxShotsToFire(), cmdSource );
+						// World Armies @feature Carrier hands script/AI attack-position orders to its aircraft
+						if( SpawnBehaviorInterface *wing = getSpawnBehaviorInterface() )
+							if( !wing->doSlavesHaveFreedom() )
+								wing->orderSlavesToAttackPosition( pos, commandButton->getMaxShotsToFire(), cmdSource );
 					}
 					else
 					{
